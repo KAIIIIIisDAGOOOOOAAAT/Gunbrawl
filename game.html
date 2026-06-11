@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GunBrawl Online</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#111; color:#eee; font-family:'Segoe UI',sans-serif; overflow:hidden; user-select:none; }
+canvas { display:block; }
+#ui { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; }
+#ui > * { pointer-events:auto; }
+
+/* Owners banner */
+#owners-banner {
+  position:fixed; top:0; left:0; right:0; z-index:999;
+  background:linear-gradient(90deg,#0a0f1e,#1a0a30,#0a0f1e);
+  border-bottom:1px solid #333;
+  text-align:center; padding:4px 0; font-size:12px; letter-spacing:2px;
+  color:#aaa; pointer-events:none;
+}
+#owners-banner span { color:#ffd700; font-weight:bold; }
+
+/* HUD */
+#hud {
+  position:fixed; top:28px; left:10px; right:10px;
+  display:flex; justify-content:space-between; align-items:center;
+  pointer-events:none;
+}
+.hud-box {
+  background:rgba(0,0,0,0.75); border:1px solid #444; border-radius:8px;
+  padding:8px 14px; font-size:13px;
+}
+#coins-display { color:#ffd700; font-size:15px; font-weight:bold; }
+
+/* Panels */
+.panel {
+  position:fixed; background:#1a1a2e; border:2px solid #444;
+  border-radius:12px; padding:20px; display:none; z-index:50;
+}
+.panel.open { display:block; }
+.panel h2 { margin-bottom:16px; color:#ffd700; font-size:18px; }
+.btn {
+  display:inline-block; padding:8px 18px; border-radius:6px;
+  cursor:pointer; border:none; font-size:14px; font-weight:bold;
+  transition:all 0.15s;
+}
+.btn:hover { filter:brightness(1.2); }
+.btn-green  { background:#2e7d32; color:#fff; }
+.btn-red    { background:#b71c1c; color:#fff; }
+.btn-gold   { background:#f9a825; color:#111; }
+.btn-blue   { background:#1565c0; color:#fff; }
+.btn-purple { background:#6a1b9a; color:#fff; }
+.btn-grey   { background:#333; color:#aaa; }
+.close-btn  { position:absolute; top:10px; right:12px; cursor:pointer; font-size:18px; color:#888; background:none; border:none; }
+
+/* Shop */
+#shop-panel { top:50%; left:50%; transform:translate(-50%,-50%); width:520px; max-height:80vh; overflow-y:auto; }
+.skill-card {
+  border:1px solid #444; border-radius:8px; padding:12px; margin-bottom:10px;
+  display:flex; align-items:center; gap:12px; cursor:pointer; transition:border-color 0.2s;
+}
+.skill-card:hover { border-color:#ffd700; }
+.skill-card.leveled  { border-color:#2e7d32; }
+.skill-card.maxed    { border-color:#ffd700; cursor:default; }
+.skill-card.cant-afford { opacity:0.4; cursor:not-allowed; }
+.skill-level-bar  { height:5px; background:#222; border-radius:3px; margin-top:6px; }
+.skill-level-fill { height:100%; background:linear-gradient(90deg,#2e7d32,#4caf50); border-radius:3px; transition:width 0.2s; }
+.skill-level-label{ font-size:11px; color:#888; margin-top:2px; }
+.skill-tier { width:36px; height:36px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+.tier-1 { background:#1b5e20; }
+.tier-2 { background:#4a148c; }
+.tier-3 { background:#b71c1c; }
+.skill-info { flex:1; }
+.skill-name { font-weight:bold; font-size:14px; }
+.skill-desc { font-size:12px; color:#aaa; margin-top:2px; }
+.skill-cost { color:#ffd700; font-weight:bold; font-size:13px; white-space:nowrap; }
+
+/* Character panels */
+#char-panel, #animal-panel {
+  top:50%; left:50%; transform:translate(-50%,-50%); width:560px; max-height:85vh; overflow-y:auto;
+}
+.char-card {
+  border:1px solid #333; border-radius:8px; padding:12px; margin-bottom:10px;
+  display:flex; align-items:center; gap:14px; cursor:pointer; transition:border-color 0.2s, background 0.2s;
+}
+.char-card:hover:not(.locked) { border-color:#adf; background:#162230; }
+.char-card.selected { border-color:#ffd700; background:#1a1f10; }
+.char-card.locked { opacity:0.4; cursor:not-allowed; }
+.char-icon { font-size:36px; width:50px; text-align:center; flex-shrink:0; }
+.char-info { flex:1; }
+.char-name { font-size:16px; font-weight:bold; }
+.char-stats { font-size:12px; color:#aaa; margin-top:3px; }
+.char-special { font-size:12px; color:#7ec8e3; margin-top:2px; }
+.char-req { font-size:11px; color:#e57373; margin-top:2px; }
+
+/* Animal Den header */
+.animal-header {
+  background:linear-gradient(135deg,#1b2e0a,#0a1e0a);
+  border:1px solid #4a7c2e; border-radius:8px; padding:10px 14px;
+  margin-bottom:14px; font-size:13px; color:#8bc34a;
+}
+
+/* Inventory */
+#inv-panel { top:50%; left:50%; transform:translate(-50%,-50%); width:400px; }
+.inv-skill { border:1px solid #333; border-radius:6px; padding:10px; margin-bottom:8px; }
+
+/* Queue */
+#queue-panel { top:50%; left:50%; transform:translate(-50%,-50%); width:420px; text-align:center; }
+#queue-status { margin:10px 0; font-size:15px; color:#adf; }
+#queue-timer  { font-size:36px; font-weight:bold; color:#ffd700; }
+.mode-btns { display:flex; gap:7px; flex-wrap:wrap; justify-content:center; margin:10px 0 4px; }
+.mode-btn { padding:7px 12px; border:2px solid #444; border-radius:8px; cursor:pointer; font-size:12px; font-weight:700; color:#aaa; background:rgba(0,0,0,0.5); transition:all 0.15s; }
+.mode-btn:hover { border-color:#ffd700; color:#ffd700; }
+.mode-btn.active { border-color:#f44336; background:#7b0000; color:#fff; }
+/* FFA HUD */
+#ffa-hud { display:none; width:100%; max-width:800px; padding:8px 16px; }
+.ffa-player-row { display:flex; align-items:center; gap:10px; padding:7px 12px; margin-bottom:5px; background:rgba(0,0,0,0.5); border-radius:8px; border:1px solid #333; }
+.ffa-player-row.is-you  { border-color:#4caf50; }
+.ffa-player-row.eliminated { opacity:0.35; }
+.ffa-pname { font-size:12px; font-weight:bold; width:110px; flex-shrink:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.ffa-hpwrap { flex:1; height:10px; background:#222; border-radius:5px; overflow:hidden; }
+.ffa-hpbar  { height:100%; background:#2e7d32; border-radius:5px; transition:width 0.3s; }
+.ffa-hptext { font-size:11px; color:#aaa; width:70px; text-align:right; flex-shrink:0; }
+.ffa-ko     { color:#f44336; font-size:13px; font-weight:bold; }
+
+/* Stats */
+#stats-panel { top:50%; left:50%; transform:translate(-50%,-50%); width:360px; }
+.stat-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #222; font-size:14px; }
+.stat-val { color:#ffd700; font-weight:bold; }
+.kills-table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
+.kills-table th { color:#888; text-align:left; padding:4px 0; border-bottom:1px solid #222; }
+.kills-table td { padding:4px 0; }
+
+/* Battle */
+#battle-screen {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  background:#0a0a0f; display:none; flex-direction:column;
+  align-items:center; justify-content:center; z-index:100;
+}
+#battle-screen.active { display:flex; }
+.battle-hud {
+  width:100%; max-width:700px; display:flex;
+  justify-content:space-between; align-items:flex-start; padding:20px;
+}
+.player-hud { text-align:center; flex:1; }
+.player-hud .name { font-size:13px; color:#aaa; margin-bottom:3px; }
+.player-hud .char-label { font-size:18px; font-weight:bold; margin-bottom:8px; }
+.hp-bar-wrap { height:12px; background:#222; border-radius:6px; overflow:hidden; }
+.hp-bar { height:100%; background:#2e7d32; transition:width 0.4s; border-radius:6px; }
+.hp-text { font-size:12px; color:#aaa; margin-top:3px; }
+.vs-box { font-size:22px; font-weight:bold; color:#ffd700; padding:0 20px; margin-top:26px; }
+#battle-timer { font-size:52px; font-weight:bold; color:#ffd700; text-shadow:0 0 20px rgba(255,215,0,0.5); margin:8px 0; }
+#battle-round { font-size:14px; color:#888; margin-bottom:14px; }
+.move-buttons { display:flex; gap:16px; margin:8px 0; }
+.move-btn {
+  width:110px; height:110px; border-radius:16px; font-size:32px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  cursor:pointer; border:3px solid transparent; transition:all 0.15s; background:#1a1a2e;
+}
+.move-btn:hover { transform:scale(1.07); }
+.move-btn.selected { border-color:#ffd700; background:#1f1f00; }
+.move-btn.disabled { opacity:0.3; cursor:not-allowed; transform:none; }
+.move-btn span { font-size:13px; color:#aaa; margin-top:4px; }
+#locked-msg  { color:#4caf50; font-size:14px; height:20px; }
+#opp-locked  { color:#f44336; font-size:13px; height:20px; }
+#battle-log  { width:100%; max-width:700px; padding:0 20px; font-size:14px; color:#aaa; text-align:center; min-height:50px; }
+.log-win  { color:#4caf50; }
+.log-lose { color:#f44336; }
+.log-draw { color:#ffd700; }
+.badge { display:inline-block; border-radius:4px; padding:2px 8px; font-size:12px; margin-top:4px; }
+.death-badge { background:#8b0000; color:#fff; }
+.dodge-badge { background:#1a237e; color:#adf; }
+
+/* Notification */
+#notif {
+  position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+  background:#1a1a2e; border:1px solid #ffd700; border-radius:8px;
+  padding:10px 20px; font-size:14px; display:none; z-index:200; pointer-events:none;
+}
+
+/* Action prompt */
+#action-prompt {
+  position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+  background:rgba(0,0,0,0.85); border:1px solid #888; border-radius:8px;
+  padding:8px 18px; font-size:13px; color:#ffd700; display:none; pointer-events:none;
+}
+
+/* Minimap */
+#minimap { position:fixed; bottom:10px; right:10px; border:1px solid #444; border-radius:4px; opacity:0.8; }
+
+/* ── Store (Fortnite-style) ── */
+#store-screen {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  background:linear-gradient(160deg,#06080f 0%,#0d1a2e 60%,#0a0f1e 100%);
+  display:none; flex-direction:column; align-items:center; z-index:150; overflow-y:auto;
+}
+#store-screen.active { display:flex; }
+.store-header {
+  width:100%; padding:24px 40px 10px;
+  display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid rgba(255,255,255,0.08);
+}
+.store-title {
+  font-size:28px; font-weight:900; letter-spacing:3px;
+  background:linear-gradient(90deg,#fff 0%,#a0c4ff 50%,#d0aaff 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  text-shadow:none;
+}
+.store-subtitle { font-size:13px; color:#556; margin-top:3px; letter-spacing:1px; }
+.store-close {
+  background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12);
+  color:#aaa; border-radius:8px; padding:8px 18px; cursor:pointer; font-size:14px;
+  transition:all 0.2s;
+}
+.store-close:hover { background:rgba(255,255,255,0.14); color:#fff; }
+
+.store-packs {
+  display:flex; gap:20px; padding:36px 40px; flex-wrap:wrap; justify-content:center;
+  width:100%; max-width:1100px;
+}
+.pack-card {
+  flex:1; min-width:200px; max-width:240px; border-radius:16px; overflow:hidden;
+  cursor:pointer; transition:transform 0.2s, box-shadow 0.2s; position:relative;
+  display:flex; flex-direction:column;
+}
+.pack-card:hover { transform:translateY(-6px); }
+.pack-banner {
+  padding:28px 20px 20px; text-align:center; position:relative;
+}
+.pack-badge {
+  position:absolute; top:10px; right:10px;
+  background:#ffd700; color:#111; font-size:10px; font-weight:900;
+  padding:3px 8px; border-radius:4px; letter-spacing:1px; text-transform:uppercase;
+}
+.pack-icon   { font-size:52px; display:block; margin-bottom:10px; }
+.pack-name   { font-size:16px; font-weight:800; color:#fff; letter-spacing:1px; }
+.pack-price  { font-size:30px; font-weight:900; color:#fff; margin:6px 0 0; text-shadow:0 2px 12px rgba(0,0,0,0.5); }
+.pack-body   { background:rgba(0,0,0,0.45); padding:16px 18px; flex:1; }
+.pack-currency { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:13px; }
+.pack-currency:last-child { border-bottom:none; }
+.pack-currency .c-icon { font-size:16px; width:22px; text-align:center; }
+.pack-currency .c-amount { font-weight:800; color:#fff; }
+.pack-currency .c-label  { color:#888; font-size:12px; }
+.pack-buy {
+  margin:14px 0 0; width:100%; padding:11px 0; border-radius:8px; border:none;
+  font-size:14px; font-weight:900; letter-spacing:1px; cursor:pointer;
+  transition:filter 0.15s;
+}
+.pack-buy:hover { filter:brightness(1.15); }
+
+/* Card gradients */
+.pack-starter .pack-banner { background:linear-gradient(160deg,#3e2009,#8b5a2b); box-shadow:inset 0 -2px 20px rgba(0,0,0,0.4); }
+.pack-starter { box-shadow:0 4px 30px rgba(139,90,43,0.35); border:1px solid #8b5a2b66; }
+.pack-starter .pack-buy { background:linear-gradient(90deg,#c47c2b,#e8a850); color:#111; }
+
+.pack-value .pack-banner { background:linear-gradient(160deg,#0d2744,#1a5fa0); box-shadow:inset 0 -2px 20px rgba(0,0,0,0.4); }
+.pack-value { box-shadow:0 4px 30px rgba(26,95,160,0.35); border:1px solid #1a5fa066; }
+.pack-value .pack-buy { background:linear-gradient(90deg,#1a6fbf,#4da3e8); color:#fff; }
+
+.pack-pro .pack-banner { background:linear-gradient(160deg,#2a1f00,#c49a00); box-shadow:inset 0 -2px 20px rgba(0,0,0,0.4); }
+.pack-pro { box-shadow:0 4px 30px rgba(196,154,0,0.4); border:1px solid #c49a0066; }
+.pack-pro .pack-buy { background:linear-gradient(90deg,#d4a800,#ffe066); color:#111; }
+
+.pack-ultimate .pack-banner { background:linear-gradient(160deg,#1a003a,#7b2fff); box-shadow:inset 0 -2px 20px rgba(0,0,0,0.4); }
+.pack-ultimate { box-shadow:0 4px 36px rgba(123,47,255,0.5); border:1px solid #7b2fff88; }
+.pack-ultimate .pack-buy { background:linear-gradient(90deg,#7b2fff,#c77dff); color:#fff; }
+
+/* shimmer on ultimate */
+.pack-ultimate .pack-banner::after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,0.08) 50%,transparent 70%);
+  animation:shimmer 3s infinite;
+}
+@keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(200%)} }
+
+/* ── Memberships ── */
+.membership-section {
+  width:100%; max-width:1100px; padding:0 40px 40px;
+}
+.membership-heading {
+  font-size:20px; font-weight:900; letter-spacing:2px; color:#fff;
+  margin-bottom:6px;
+}
+.membership-sub { font-size:13px; color:#556; margin-bottom:24px; letter-spacing:1px; }
+
+.membership-tiers { display:flex; gap:24px; flex-wrap:wrap; justify-content:center; }
+
+.mem-tier {
+  flex:1; min-width:280px; max-width:340px;
+  background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08);
+  border-radius:14px; overflow:hidden;
+}
+.mem-tier-label {
+  padding:12px 18px; font-size:13px; font-weight:900; letter-spacing:2px;
+  text-align:center; text-transform:uppercase;
+}
+.mem-tier.basic  .mem-tier-label { background:#2c2010; color:#c8893a; }
+.mem-tier.pro    .mem-tier-label { background:#0d2040; color:#5aa0e0; }
+.mem-tier.elite  .mem-tier-label { background:#1a0030; color:#b070ff; }
+
+.mem-cards { display:flex; flex-direction:column; gap:0; }
+
+.mem-card {
+  padding:16px 18px; cursor:pointer; position:relative;
+  transition:background 0.2s; border-top:1px solid rgba(255,255,255,0.06);
+  display:flex; align-items:center; gap:14px;
+}
+.mem-card:hover { background:rgba(255,255,255,0.05); }
+.mem-card-left { flex:1; }
+.mem-card-period { font-size:11px; font-weight:700; letter-spacing:1px; color:#888; text-transform:uppercase; margin-bottom:3px; }
+.mem-card-price  { font-size:22px; font-weight:900; color:#fff; }
+.mem-card-price span { font-size:13px; font-weight:400; color:#888; }
+.mem-card-reward { font-size:13px; color:#aaa; margin-top:2px; }
+.mem-card-total  { font-size:11px; color:#666; margin-top:1px; }
+
+.savings-badge {
+  background:linear-gradient(135deg,#1b5e20,#2e7d32);
+  color:#a5d6a7; font-size:11px; font-weight:900; letter-spacing:0.5px;
+  padding:4px 8px; border-radius:6px; white-space:nowrap; flex-shrink:0;
+}
+.mem-btn-small {
+  background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.15);
+  color:#ccc; border-radius:6px; padding:6px 14px; cursor:pointer;
+  font-size:12px; font-weight:700; white-space:nowrap; flex-shrink:0;
+  transition:all 0.15s;
+}
+.mem-btn-small:hover { background:rgba(255,255,255,0.18); color:#fff; }
+
+.mem-tier.basic  .mem-btn-small:hover { background:#8b5a2b; border-color:#c8893a; color:#fff; }
+.mem-tier.pro    .mem-btn-small:hover { background:#1a5fa0; border-color:#5aa0e0; color:#fff; }
+.mem-tier.elite  .mem-btn-small:hover { background:#5a1fa0; border-color:#b070ff; color:#fff; }
+
+/* Confirm modal */
+#store-confirm {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  background:rgba(0,0,0,0.8); display:none; align-items:center;
+  justify-content:center; z-index:300; backdrop-filter:blur(4px);
+}
+#store-confirm.active { display:flex; }
+.confirm-box {
+  background:#0d1a2e; border:1px solid #334; border-radius:16px;
+  padding:30px 36px; width:360px; text-align:center;
+}
+.confirm-box h3 { font-size:20px; font-weight:800; margin-bottom:6px; }
+.confirm-box .confirm-price { font-size:36px; font-weight:900; color:#ffd700; margin:10px 0; }
+.confirm-box .confirm-note  { font-size:11px; color:#556; margin-bottom:16px; }
+.confirm-currencies { background:rgba(255,255,255,0.04); border-radius:8px; padding:12px; margin-bottom:20px; }
+.confirm-row { display:flex; justify-content:space-between; padding:4px 0; font-size:14px; }
+.confirm-row .cr-label { color:#888; }
+.confirm-row .cr-val   { color:#fff; font-weight:700; }
+.confirm-btns { display:flex; gap:12px; }
+.confirm-btns button { flex:1; padding:11px 0; border-radius:8px; border:none; font-size:14px; font-weight:800; cursor:pointer; }
+.confirm-cancel  { background:#222; color:#888; }
+.confirm-ok      { background:linear-gradient(90deg,#7b2fff,#c77dff); color:#fff; }
+.confirm-cancel:hover { background:#333; }
+.confirm-ok:hover { filter:brightness(1.15); }
+
+/* Purchase success flash */
+#purchase-flash {
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  background:rgba(76,175,80,0.95); border-radius:16px; padding:24px 40px;
+  font-size:22px; font-weight:900; color:#fff; display:none; z-index:400;
+  text-align:center; pointer-events:none;
+}
+
+/* Game over */
+#gameover {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  background:rgba(0,0,0,0.85); display:none; align-items:center;
+  justify-content:center; flex-direction:column; z-index:200;
+}
+#gameover.active { display:flex; }
+#gameover h1 { font-size:52px; font-weight:bold; margin-bottom:16px; }
+#gameover .sub { font-size:18px; color:#aaa; margin-bottom:30px; }
+</style>
+</head>
+<body>
+
+<div id="owners-banner">GUNBRAWL ONLINE &nbsp;·&nbsp; Created by <span>Arjun</span> &amp; <span>Kai</span></div>
+<canvas id="canvas"></canvas>
+
+<div id="ui">
+  <div id="hud">
+    <div class="hud-box">
+      <div id="coins-display">💰 <span id="coins">0</span></div>
+    </div>
+    <div class="hud-box" style="text-align:center">
+      <div style="font-size:12px;color:#888">GUNBRAWL ONLINE</div>
+    </div>
+    <div class="hud-box">
+      <div>⚔️ <span id="hud-char">Noob</span></div>
+      <div style="font-size:11px;color:#888;margin-top:2px">Kills: <span id="hud-kills">0</span> | Wins: <span id="hud-wins">0</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="action-prompt"></div>
+<div id="notif"></div>
+
+<!-- Skill Shop -->
+<div class="panel" id="shop-panel">
+  <button class="close-btn" onclick="closePanel('shop-panel')">✕</button>
+  <h2>🛒 Skill Shop</h2>
+  <div id="shop-items"></div>
+</div>
+
+<!-- Main Class Selector -->
+<div class="panel" id="char-panel">
+  <button class="close-btn" onclick="closePanel('char-panel')">✕</button>
+  <h2>🧬 Choose Character</h2>
+  <div id="char-items"></div>
+</div>
+
+<!-- Animal Den Panel -->
+<div class="panel" id="animal-panel">
+  <button class="close-btn" onclick="closePanel('animal-panel')">✕</button>
+  <h2>🦎 Animal Den</h2>
+  <div class="animal-header">
+    Unlock powerful Animal sub-classes here. Earn kills <em>as</em> each animal to progress.
+  </div>
+  <div id="animal-items"></div>
+</div>
+
+<!-- Inventory -->
+<div class="panel" id="inv-panel">
+  <button class="close-btn" onclick="closePanel('inv-panel')">✕</button>
+  <h2>🎒 Your Skills</h2>
+  <div id="inv-items"></div>
+</div>
+
+<!-- Stats -->
+<div class="panel" id="stats-panel">
+  <button class="close-btn" onclick="closePanel('stats-panel')">✕</button>
+  <h2>📊 Your Stats</h2>
+  <div id="stats-content"></div>
+</div>
+
+<!-- PvP Queue -->
+<div class="panel" id="queue-panel">
+  <button class="close-btn" onclick="leaveQueue()">✕</button>
+  <h2>⚔️ PvP Queue</h2>
+  <div class="mode-btns">
+    <div class="mode-btn active" onclick="setQueueMode(2)">1v1</div>
+    <div class="mode-btn" onclick="setQueueMode(3)">1v1v1</div>
+    <div class="mode-btn" onclick="setQueueMode(4)">1v1v1v1</div>
+    <div class="mode-btn" onclick="setQueueMode(5)">1v1v1v1v1</div>
+    <div class="mode-btn" onclick="setQueueMode(6)">1v1v1v1v1v1</div>
+  </div>
+  <div id="queue-status">Select a mode and queue up!</div>
+  <div id="queue-timer"></div>
+  <div style="margin-top:14px;display:flex;gap:10px;justify-content:center;">
+    <button class="btn btn-red" onclick="joinQueue()">🔍 Find Match</button>
+    <button class="btn btn-grey" onclick="leaveQueue()">Leave</button>
+  </div>
+</div>
+
+<!-- Battle Screen -->
+<div id="battle-screen">
+  <div class="battle-hud" id="battle-hud">
+    <div class="player-hud">
+      <div class="name">YOU</div>
+      <div class="char-label" id="b-your-char">—</div>
+      <div class="hp-bar-wrap"><div class="hp-bar" id="b-your-hp-bar" style="width:100%"></div></div>
+      <div class="hp-text"><span id="b-your-hp">10</span> / <span id="b-your-maxhp">10</span> HP</div>
+      <div id="your-badges"></div>
+    </div>
+    <div class="vs-box">VS</div>
+    <div class="player-hud">
+      <div class="name" id="b-opp-name">OPPONENT</div>
+      <div class="char-label" id="b-opp-char">—</div>
+      <div class="hp-bar-wrap"><div class="hp-bar" id="b-opp-hp-bar" style="width:100%"></div></div>
+      <div class="hp-text"><span id="b-opp-hp">10</span> / <span id="b-opp-maxhp">10</span> HP</div>
+      <div id="opp-badges"></div>
+    </div>
+  </div>
+
+  <div id="battle-round">Round 1</div>
+  <div id="battle-timer">7</div>
+
+  <div class="move-buttons">
+    <div class="move-btn" id="btn-shield" onclick="pickMove('shield')">🛡️<span>Shield</span></div>
+    <div class="move-btn" id="btn-reload" onclick="pickMove('reload')">🔄<span>Reload</span></div>
+    <div class="move-btn" id="btn-shoot"  onclick="pickMove('shoot')">🔫<span>Shoot</span></div>
+  </div>
+
+  <!-- FFA player list (hidden in 1v1) -->
+  <div id="ffa-hud"><div id="ffa-players"></div></div>
+
+  <div id="locked-msg"></div>
+  <div id="opp-locked"></div>
+  <div id="battle-log"></div>
+</div>
+
+<!-- ══ STORE ══ -->
+<div id="store-screen">
+  <div class="store-header">
+    <div>
+      <div class="store-title">GUNBRAWL STORE</div>
+      <div class="store-subtitle">BUY CURRENCY PACKS</div>
+    </div>
+    <button class="store-close" onclick="closeStore()">✕ Close</button>
+  </div>
+
+  <div class="store-packs">
+    <!-- Starter $10 -->
+    <div class="pack-card pack-starter" onclick="confirmPurchase('starter')">
+      <div class="pack-banner">
+        <span class="pack-icon">🪙</span>
+        <div class="pack-name">STARTER PACK</div>
+        <div class="pack-price">$10</div>
+      </div>
+      <div class="pack-body">
+        <div class="pack-currency"><span class="c-icon">⚔️</span><span class="c-amount">1,500</span><span class="c-label">Kills</span></div>
+        <div class="pack-currency"><span class="c-icon">🏆</span><span class="c-amount">500</span><span class="c-label">Wins</span></div>
+        <div class="pack-currency"><span class="c-icon">💰</span><span class="c-amount">100</span><span class="c-label">Coins</span></div>
+        <button class="pack-buy">PURCHASE</button>
+      </div>
+    </div>
+
+    <!-- Value $30 -->
+    <div class="pack-card pack-value" onclick="confirmPurchase('value')">
+      <div class="pack-banner">
+        <span class="pack-icon">💎</span>
+        <div class="pack-name">VALUE PACK</div>
+        <div class="pack-price">$30</div>
+      </div>
+      <div class="pack-body">
+        <div class="pack-currency"><span class="c-icon">⚔️</span><span class="c-amount">3,750</span><span class="c-label">Kills</span></div>
+        <div class="pack-currency"><span class="c-icon">🏆</span><span class="c-amount">2,350</span><span class="c-label">Wins</span></div>
+        <div class="pack-currency"><span class="c-icon">💰</span><span class="c-amount">500</span><span class="c-label">Coins</span></div>
+        <button class="pack-buy">PURCHASE</button>
+      </div>
+    </div>
+
+    <!-- Pro $50 -->
+    <div class="pack-card pack-pro" onclick="confirmPurchase('pro')">
+      <div class="pack-banner">
+        <span class="pack-icon">⭐</span>
+        <div class="pack-name">PRO PACK</div>
+        <div class="pack-price">$50</div>
+      </div>
+      <div class="pack-body">
+        <div class="pack-currency"><span class="c-icon">⚔️</span><span class="c-amount">6,950</span><span class="c-label">Kills</span></div>
+        <div class="pack-currency"><span class="c-icon">🏆</span><span class="c-amount">4,866</span><span class="c-label">Wins</span></div>
+        <div class="pack-currency"><span class="c-icon">💰</span><span class="c-amount">1,000</span><span class="c-label">Coins</span></div>
+        <button class="pack-buy">PURCHASE</button>
+      </div>
+    </div>
+
+    <!-- Ultimate $100 -->
+    <div class="pack-card pack-ultimate" onclick="confirmPurchase('ultimate')">
+      <div class="pack-banner">
+        <div class="pack-badge">BEST VALUE</div>
+        <span class="pack-icon">👑</span>
+        <div class="pack-name">ULTIMATE PACK</div>
+        <div class="pack-price">$100</div>
+      </div>
+      <div class="pack-body">
+        <div class="pack-currency"><span class="c-icon">⚔️</span><span class="c-amount">12,590</span><span class="c-label">Kills</span></div>
+        <div class="pack-currency"><span class="c-icon">🏆</span><span class="c-amount">7,000</span><span class="c-label">Wins</span></div>
+        <div class="pack-currency"><span class="c-icon">💰</span><span class="c-amount">2,500</span><span class="c-label">Coins</span></div>
+        <button class="pack-buy">PURCHASE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Memberships ── -->
+  <div class="membership-section">
+    <div class="membership-heading">🎖️ MEMBERSHIPS</div>
+    <div class="membership-sub">AUTO-RENEWING · KILLS ADDED INSTANTLY · CANCEL ANYTIME</div>
+    <div class="membership-tiers">
+
+      <!-- Basic -->
+      <div class="mem-tier basic">
+        <div class="mem-tier-label">BASIC</div>
+        <div class="mem-card" onclick="confirmMembership('basic_monthly')">
+          <div class="mem-card-price">$22<span>/mo</span></div>
+          <div class="mem-card-reward">+1,000 Kills / month</div>
+          <button class="mem-btn-small">SUBSCRIBE</button>
+        </div>
+        <div class="mem-card" onclick="confirmMembership('basic_yearly')">
+          <div class="savings-badge">44% CHEAPER</div>
+          <div class="mem-card-price">$148<span>/yr</span></div>
+          <div class="mem-card-reward">+1,000 Kills / month<br><span style="font-size:11px;opacity:0.7">(12,000 kills total)</span></div>
+          <button class="mem-btn-small">SUBSCRIBE</button>
+        </div>
+      </div>
+
+      <!-- Pro -->
+      <div class="mem-tier pro">
+        <div class="mem-tier-label">PRO</div>
+        <div class="mem-card" onclick="confirmMembership('pro_monthly')">
+          <div class="mem-card-price">$50<span>/mo</span></div>
+          <div class="mem-card-reward">+6,000 Kills / month</div>
+          <button class="mem-btn-small">SUBSCRIBE</button>
+        </div>
+        <div class="mem-card" onclick="confirmMembership('pro_yearly')">
+          <div class="savings-badge">4% CHEAPER</div>
+          <div class="mem-card-price">$575<span>/yr</span></div>
+          <div class="mem-card-reward">+6,000 Kills / month<br><span style="font-size:11px;opacity:0.7">(72,000 kills total)</span></div>
+          <button class="mem-btn-small">SUBSCRIBE</button>
+        </div>
+      </div>
+
+      <!-- Elite -->
+      <div class="mem-tier elite">
+        <div class="mem-tier-label">ELITE</div>
+        <div class="mem-card" onclick="confirmMembership('elite_monthly')">
+          <div class="mem-card-price">$100<span>/mo</span></div>
+          <div class="mem-card-reward">+11,500 Kills / month</div>
+          <button class="mem-btn-small">SUBSCRIBE</button>
+        </div>
+        <div class="mem-card" onclick="confirmMembership('elite_yearly')">
+          <div class="savings-badge">17% CHEAPER</div>
+          <div class="mem-card-price">$1,000<span>/yr</span></div>
+          <div class="mem-card-reward">+11,500 Kills / month<br><span style="font-size:11px;opacity:0.7">(138,000 kills total)</span></div>
+          <button class="mem-btn-small">SUBSCRIBE</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- Confirm modal -->
+<div id="store-confirm">
+  <div class="confirm-box">
+    <h3 id="confirm-title">STARTER PACK</h3>
+    <div class="confirm-price" id="confirm-price">$10</div>
+    <div class="confirm-currencies">
+      <div class="confirm-row"><span class="cr-label">⚔️ Kills</span><span class="cr-val" id="confirm-kills">+1,500</span></div>
+      <div class="confirm-row"><span class="cr-label">🏆 Wins</span><span class="cr-val" id="confirm-wins">+500</span></div>
+      <div class="confirm-row"><span class="cr-label">💰 Coins</span><span class="cr-val" id="confirm-coins">+100</span></div>
+    </div>
+    <div class="confirm-btns">
+      <button class="confirm-cancel" onclick="closeConfirm()">CANCEL</button>
+      <button class="confirm-ok"     onclick="completePurchase()">CONFIRM</button>
+    </div>
+  </div>
+</div>
+
+<!-- Purchase flash -->
+<div id="purchase-flash"></div>
+
+<!-- Game Over -->
+<div id="gameover">
+  <h1 id="gameover-title">VICTORY!</h1>
+  <div class="sub" id="gameover-sub"></div>
+  <button class="btn btn-gold" onclick="returnToWorld()">Return to World</button>
+</div>
+
+<canvas id="minimap" width="120" height="90"></canvas>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+// CONSTANTS
+// ══════════════════════════════════════════════════════════════════
+const TILE = 48;
+const MAP_W = 30, MAP_H = 22;
+
+// Client-side character definitions (display + unlock logic)
+const CHARACTERS = {
+  noob:    { name:'Noob',    icon:'🧒', maxHp:100,   damage:10,  desc:'Starter class. No special abilities.',                                req:'Default',                   animalClass:false },
+  bandit:  { name:'Bandit',  icon:'🤠', maxHp:100,   damage:10,  desc:'Quick draw — wins Shoot ties.',                                      req:'30 kills',                  animalClass:false },
+  god:     { name:'God',     icon:'👑', maxHp:10000, damage:100, desc:'10,000 HP, 100 damage. Ignores Gorilla defence.',                    req:'10,000 wins',               animalClass:false },
+  death:   { name:'Death',   icon:'💀', maxHp:1200,  damage:12,  desc:'10 consecutive Reloads → next Shoot = instant kill.',               req:'10,000,000 kills',          animalClass:false },
+  samurai: { name:'Samurai', icon:'⚔️', maxHp:900,   damage:15,  desc:'Every 2 Reloads charges a power shot — deals 50% of opponent\'s current HP.',  req:'100 kills', animalClass:false },
+  bionic:  { name:'Bionic',  icon:'🦾', maxHp:1590,  damage:15,  desc:'Bionic Shield: blocks Death\'s instant kill at 50% (takes 795 HP damage instead of death).', req:'500 kills', animalClass:false },
+  animal:  { name:'Animal',  icon:'🦁', maxHp:500,   damage:30,  desc:'High HP & damage. +50 HP on Reload. Wins all Shoot ties.',          req:'10,000 kills',              animalClass:false },
+  // Animal sub-classes (unlocked in Animal Den)
+  monkey:  { name:'Monkey',  icon:'🐒', maxHp:1000,  damage:20,  desc:'Dodges the first hit each battle. 🍌 Shoot = Banana (50% of opponent\'s current HP).', req:'10,000 kills + 🦁 Animal unlocked', animalClass:true },
+  gorilla: { name:'Gorilla', icon:'🦍', maxHp:2000,  damage:20,  desc:'2× damage vs all classes. Takes half damage from all attacks (except God).',           req:'10,000 kills as 🐒 Monkey', animalClass:true },
+  snake:   { name:'Snake',   icon:'🐍', maxHp:2500,  damage:50,  desc:'🩸 Shoot reduces opponent to 1 HP. Regenerates 200 HP every round.',req:'10,000 kills as 🦍 Gorilla',  animalClass:true },
+};
+
+// Skills
+const ALL_SKILLS = [
+  { id:'extra_dmg',    name:'Extra Damage',  tier:1, cost:50,  icon:'💥', descFn: lv=>`+${lv} damage when you Shoot.` },
+  { id:'quick_heal',   name:'Quick Heal',    tier:1, cost:50,  icon:'💊', descFn: lv=>`Reload heals +${lv} HP.` },
+  { id:'shield_bash',  name:'Shield Bash',   tier:1, cost:50,  icon:'⚡', descFn: lv=>`Blocking a shot deals ${lv} damage back.` },
+  { id:'armor_pierce', name:'Armor Pierce',  tier:2, cost:150, icon:'🔩', descFn: lv=>`Shoot deals ${lv} damage even through Shield.` },
+  { id:'dbl_reload',   name:'Double Reload', tier:2, cost:150, icon:'⚙️', descFn: lv=>`Reload heals +${lv*2} extra HP.` },
+  { id:'war_cry',      name:'War Cry',       tier:2, cost:150, icon:'😤', descFn: lv=>`First Shoot of the battle deals +${lv*2} damage.` },
+  { id:'one_shot',     name:'One Shot',      tier:3, cost:300, icon:'🎯', descFn: lv=>`Shoot kills instantly if opponent is below ${lv+2} HP.` },
+  { id:'mirror',       name:'Mirror Shield', tier:3, cost:300, icon:'🪞', descFn: lv=>`Shield reflects ${lv*10}% of the attacker's shot damage.` },
+  { id:'rapid_fire',   name:'Rapid Fire',    tier:3, cost:300, icon:'🔥', descFn: lv=>`Both Shoot? Deal +${lv} bonus damage, take -${lv} damage.` },
+];
+
+// ══════════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════════
+let state = {
+  coins: 0,
+  kills: 0,
+  wins: 0,
+  killsAs: {},       // { monkey: 0, gorilla: 0, ... }
+  character: 'noob',
+  skillLevels: {},    // { skill_id: 1-10 }
+  notifiedUnlocks: [],
+  playerId: 'p_' + Math.random().toString(36).slice(2,8),
+  playerName: 'Player' + Math.floor(Math.random()*9999),
+};
+loadState();
+
+// ══════════════════════════════════════════════════════════════════
+// MAP
+// ══════════════════════════════════════════════════════════════════
+// Tile types: 0=grass 1=wall 2=chest 3=shop 4=pvp 5=char_shop 6=animal_den
+const MAP = [];
+const chestCooldowns = {};
+
+function buildMap() {
+  for (let y=0; y<MAP_H; y++) { MAP[y]=[]; for (let x=0; x<MAP_W; x++) MAP[y][x]=0; }
+  // Borders
+  for (let x=0; x<MAP_W; x++) { MAP[0][x]=1; MAP[MAP_H-1][x]=1; }
+  for (let y=0; y<MAP_H; y++) { MAP[y][0]=1; MAP[y][MAP_W-1]=1; }
+
+  // Inner walls [x,y]
+  [[3,3],[3,4],[3,5],[4,3],[5,3],
+   [10,2],[10,3],[10,4],
+   [15,5],[16,5],[17,5],[15,6],
+   [20,3],[20,4],[20,5],[21,3],
+   [5,12],[6,12],[7,12],[7,13],[7,14],
+   [12,10],[12,11],[13,11],[14,11],
+   [20,12],[20,13],[21,13],[22,13],[22,12],
+   [25,8],[25,9],[25,10],[26,10],
+   [3,17],[4,17],[5,17],[5,18],
+   [14,15],[15,15],[16,15],[14,16],
+   [22,17],[23,17],[22,18],[22,19],
+  ].forEach(([x,y]) => MAP[y][x]=1);
+
+  // Chests
+  [[2,2],[8,2],[14,2],[26,2],[2,10],[26,10],[2,19],[18,8],[10,17],[24,16]]
+    .forEach(([x,y]) => { if (!MAP[y][x]) MAP[y][x]=2; });
+
+  // Special zones
+  MAP[11][4]=3; MAP[11][5]=3;         // 🛒 Skill Shop
+  MAP[11][8]=5; MAP[11][9]=5;         // 🧬 Class selector
+  MAP[11][22]=4; MAP[11][23]=4;       // ⚔️ PvP zone
+  MAP[12][22]=4; MAP[12][23]=4;
+
+  MAP[16][9]=6; MAP[16][10]=6;        // 🦎 Animal Den (lower centre-left)
+  MAP[17][9]=6; MAP[17][10]=6;
+
+  MAP[3][23]=7; MAP[3][24]=7;         // 💳 Store (upper right)
+  MAP[4][23]=7; MAP[4][24]=7;
+}
+buildMap();
+
+// ══════════════════════════════════════════════════════════════════
+// PLAYER
+// ══════════════════════════════════════════════════════════════════
+let player = { x:3.5, y:10.5, angle:0, moveSpeed:0.06, rotSpeed:0.05, tileX:3, tileY:10 };
+
+// ══════════════════════════════════════════════════════════════════
+// CANVAS / CAMERA
+// ══════════════════════════════════════════════════════════════════
+const canvas    = document.getElementById('canvas');
+const ctx       = canvas.getContext('2d');
+const miniCanvas= document.getElementById('minimap');
+const mctx      = miniCanvas.getContext('2d');
+// camera handled by raycaster
+
+function resize() { canvas.width=window.innerWidth; canvas.height=window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+// ══════════════════════════════════════════════════════════════════
+// INPUT
+// ══════════════════════════════════════════════════════════════════
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key]=true;
+  if(e.key==='e'||e.key==='E') interact();
+  if(e.key==='Tab'){e.preventDefault();toggleInv();}
+  if(e.key==='m'||e.key==='M') openStats();
+  if(e.key==='Escape') { if(document.pointerLockElement) document.exitPointerLock(); }
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight') e.preventDefault();
+});
+window.addEventListener('keyup', e => keys[e.key]=false);
+
+// Mouse look (pointer lock)
+canvas.addEventListener('click', () => {
+  if (!battleActive && !document.querySelector('.panel.open') && !document.getElementById('store-screen').classList.contains('active'))
+    canvas.requestPointerLock();
+});
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement === canvas) {
+    player.angle += e.movementX * 0.0022;
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════
+// RAYCASTER CONSTANTS
+// ══════════════════════════════════════════════════════════════════
+const MINIMAP_COLORS = {0:'#2d5a1b',1:'#5a4a3a',2:'#8B6914',3:'#1a4a8a',4:'#7a1010',5:'#5a1a8a',6:'#1a3a0a',7:'#1a0a3a'};
+
+// Wall face colours [bright-side, dark-side]
+const WALL_COLORS = {
+  1: ['#b09070','#705040'],
+  3: ['#3a8aef','#1a5aaf'],
+  4: ['#ef3a3a','#af1a1a'],
+  5: ['#9a3aef','#6a1aaf'],
+  6: ['#3aef3a','#1aaf1a'],
+  7: ['#8a3aef','#5a1aaf'],
+};
+
+const FOV        = Math.PI / 3;           // 60°
+const PLANE_LEN  = Math.tan(FOV / 2);     // camera-plane half-width ≈ 0.577
+let   zBuffer    = [];
+
+// Chest positions in tile-centre coords (matching buildMap)
+const CHEST_CENTRES = [
+  [2.5,2.5],[8.5,2.5],[14.5,2.5],[26.5,2.5],
+  [2.5,10.5],[26.5,10.5],[2.5,19.5],[18.5,8.5],
+  [10.5,17.5],[24.5,16.5],
+];
+
+// Floating zone signs (visible from a distance)
+const ZONE_SIGNS = [
+  {x:4.5, y:10.5, icon:'🛒'}, {x:5.5, y:10.5, icon:'🛒'},
+  {x:8.5, y:10.5, icon:'🧬'}, {x:9.5, y:10.5, icon:'🧬'},
+  {x:22.5,y:10.5, icon:'⚔️'}, {x:23.5,y:10.5, icon:'⚔️'},
+  {x:9.5, y:15.5, icon:'🦎'}, {x:10.5,y:15.5, icon:'🦎'},
+  {x:23.5,y:2.5,  icon:'💳'}, {x:24.5,y:2.5,  icon:'💳'},
+];
+
+function hexShade(hex, f) {
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgb(${r*f|0},${g*f|0},${b*f|0})`;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// RAYCASTER DRAW
+// ══════════════════════════════════════════════════════════════════
+function drawScene() {
+  const W=canvas.width, H=canvas.height, halfH=H>>1;
+
+  // Direction & camera-plane vectors
+  const dirX=Math.cos(player.angle), dirY=Math.sin(player.angle);
+  const plX=-dirY*PLANE_LEN,          plY= dirX*PLANE_LEN;
+
+  // Ceiling gradient
+  const cg=ctx.createLinearGradient(0,0,0,halfH);
+  cg.addColorStop(0,'#06080f'); cg.addColorStop(1,'#1a1a3e');
+  ctx.fillStyle=cg; ctx.fillRect(0,0,W,halfH);
+
+  // Floor gradient
+  const fg=ctx.createLinearGradient(0,halfH,0,H);
+  fg.addColorStop(0,'#162010'); fg.addColorStop(1,'#080e05');
+  ctx.fillStyle=fg; ctx.fillRect(0,halfH,W,H-halfH);
+
+  // Resize zBuffer if needed
+  if (zBuffer.length!==W) zBuffer=new Array(W).fill(0);
+
+  // ── Cast one ray per screen column ──────────────────────────────
+  for (let x=0; x<W; x++) {
+    const camX = 2*x/W - 1;
+    const rdX  = dirX + plX*camX;
+    const rdY  = dirY + plY*camX;
+
+    let mX=Math.floor(player.x), mY=Math.floor(player.y);
+    const ddX = rdX===0 ? 1e30 : Math.abs(1/rdX);
+    const ddY = rdY===0 ? 1e30 : Math.abs(1/rdY);
+    let sX,sY,stepX,stepY;
+    if (rdX<0){stepX=-1; sX=(player.x-mX)*ddX;} else {stepX=1; sX=(mX+1-player.x)*ddX;}
+    if (rdY<0){stepY=-1; sY=(player.y-mY)*ddY;} else {stepY=1; sY=(mY+1-player.y)*ddY;}
+
+    let hit=false, side=0, hitTile=1;
+    for (let d=0; d<40&&!hit; d++) {
+      if (sX<sY){sX+=ddX; mX+=stepX; side=0;} else {sY+=ddY; mY+=stepY; side=1;}
+      if (mX<0||mY<0||mX>=MAP_W||mY>=MAP_H){hit=true;break;}
+      const t=MAP[mY][mX];
+      if (t===1||t===3||t===4||t===5||t===6||t===7){hit=true; hitTile=t;}
+    }
+
+    const perpDist = side===0
+      ? (mX - player.x + (1-stepX)/2) / rdX
+      : (mY - player.y + (1-stepY)/2) / rdY;
+    zBuffer[x] = perpDist;
+
+    const wallH  = Math.floor(H / Math.max(0.01, perpDist));
+    const top    = Math.max(0, (halfH - wallH/2)|0);
+    const bot    = Math.min(H-1, (halfH + wallH/2)|0);
+    const shade  = Math.max(0.08, Math.min(1, 4/perpDist)) * (side?0.7:1);
+    const cols   = WALL_COLORS[hitTile] || WALL_COLORS[1];
+    ctx.fillStyle = hexShade(cols[side], shade);
+    ctx.fillRect(x, top, 1, bot-top);
+  }
+
+  // ── Sprites ──────────────────────────────────────────────────────
+  const invDet = 1/(plX*dirY - dirX*plY);
+  const now    = Date.now();
+
+  const sprites = [];
+  for (const s of ZONE_SIGNS) sprites.push({x:s.x,y:s.y,icon:s.icon,scale:1.1});
+  for (const [cx,cy] of CHEST_CENTRES) {
+    const key=`${Math.floor(cx)},${Math.floor(cy)}`;
+    const cd=chestCooldowns[key];
+    sprites.push({x:cx,y:cy,icon:(cd&&now<cd)?'📭':'📦',scale:0.65});
+  }
+  sprites.sort((a,b)=>(b.x-player.x)**2+(b.y-player.y)**2 - ((a.x-player.x)**2+(a.y-player.y)**2));
+
+  for (const sp of sprites) {
+    const spX=sp.x-player.x, spY=sp.y-player.y;
+    const tX=invDet*(dirY*spX - dirX*spY);
+    const tY=invDet*(-plY*spX + plX*spY);
+    if (tY<=0.15) continue;
+    const scrX=Math.floor((W/2)*(1+tX/tY));
+    const h   =Math.abs(Math.floor(H/tY))*sp.scale;
+    const startX=Math.floor(scrX-h/2), endX=Math.floor(scrX+h/2);
+    if (endX<0||startX>=W) continue;
+    const mid=Math.max(0,Math.min(W-1,scrX));
+    if (zBuffer[mid]<tY) continue;
+    const fog=Math.max(0,Math.min(1, 1-(tY-0.3)/10));
+    if (fog<=0) continue;
+    ctx.globalAlpha=fog;
+    ctx.font=`${Math.max(6,Math.min(100,h*0.85))|0}px serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(sp.icon, scrX, H/2 + h*0.05);
+    ctx.globalAlpha=1;
+  }
+
+  // ── Crosshair ────────────────────────────────────────────────────
+  const cx=W/2, cy=H/2;
+  ctx.strokeStyle='rgba(255,255,255,0.55)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(cx-10,cy); ctx.lineTo(cx+10,cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,cy-10); ctx.lineTo(cx,cy+10); ctx.stroke();
+
+  // ── Mouse-look hint ───────────────────────────────────────────────
+  if (!document.pointerLockElement && !battleActive) {
+    ctx.fillStyle='rgba(0,0,0,0.55)';
+    ctx.fillRect(cx-120,H-46,240,30);
+    ctx.fillStyle='#ccc'; ctx.font='13px Segoe UI'; ctx.textAlign='center';
+    ctx.fillText('🖱 Click screen for mouse-look',cx,H-26);
+  }
+}
+
+function drawMinimap() {
+  const mw=miniCanvas.width, mh=miniCanvas.height;
+  const scx=mw/MAP_W, scy=mh/MAP_H;
+  mctx.fillStyle='#111'; mctx.fillRect(0,0,mw,mh);
+  for (let ty=0;ty<MAP_H;ty++) for (let tx=0;tx<MAP_W;tx++) {
+    mctx.fillStyle=MINIMAP_COLORS[MAP[ty][tx]]||'#2d5a1b';
+    mctx.fillRect(tx*scx,ty*scy,scx,scy);
+  }
+  // Player dot + direction arrow
+  const px=player.x*scx, py=player.y*scy;
+  mctx.fillStyle='#fff';
+  mctx.beginPath(); mctx.arc(px,py,2.5,0,Math.PI*2); mctx.fill();
+  mctx.strokeStyle='#ffd700'; mctx.lineWidth=1.5;
+  mctx.beginPath(); mctx.moveTo(px,py);
+  mctx.lineTo(px+Math.cos(player.angle)*9, py+Math.sin(player.angle)*9);
+  mctx.stroke();
+}
+
+// ══════════════════════════════════════════════════════════════════
+// UPDATE (first-person movement)
+// ══════════════════════════════════════════════════════════════════
+function isSolid(tx,ty) {
+  if (tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) return true;
+  const t=MAP[ty][tx];
+  return t===1||t===3||t===4||t===5||t===6||t===7;
+}
+
+function update() {
+  if (battleActive || document.querySelector('.panel.open')) return;
+
+  // Rotation
+  let rot=0;
+  if (keys['ArrowLeft'] ||keys['q']||keys['Q']) rot=-1;
+  if (keys['ArrowRight']||keys['e']&&false)     rot= 1; // E reserved for interact
+
+  // Keyboard-only rotation (mouse overrides when locked)
+  if (!document.pointerLockElement) {
+    if (keys['ArrowLeft']) rot=-1;
+    if (keys['ArrowRight']) rot= 1;
+  }
+  if (keys['q']||keys['Q']) rot=-1;
+  if (keys['ArrowRight']&&!document.pointerLockElement) rot=1;
+  player.angle += rot * player.rotSpeed;
+
+  // Forward / backward
+  const fwd  = (keys['w']||keys['W']||keys['ArrowUp'])   ? 1 : 0;
+  const back  = (keys['s']||keys['S']||keys['ArrowDown']) ? 1 : 0;
+  const move  = (fwd - back) * player.moveSpeed;
+  const strafeDir = (keys['a']||keys['A']) ? -1 : (keys['d']||keys['D']) ? 1 : 0;
+
+  if (move !== 0) {
+    const nx = player.x + Math.cos(player.angle)*move;
+    const ny = player.y + Math.sin(player.angle)*move;
+    const m  = 0.22;
+    if (!isSolid(Math.floor(nx+m),Math.floor(player.y+m)) &&
+        !isSolid(Math.floor(nx+m),Math.floor(player.y-m)) &&
+        !isSolid(Math.floor(nx-m),Math.floor(player.y+m)) &&
+        !isSolid(Math.floor(nx-m),Math.floor(player.y-m))) player.x = nx;
+    if (!isSolid(Math.floor(player.x+m),Math.floor(ny+m)) &&
+        !isSolid(Math.floor(player.x+m),Math.floor(ny-m)) &&
+        !isSolid(Math.floor(player.x-m),Math.floor(ny+m)) &&
+        !isSolid(Math.floor(player.x-m),Math.floor(ny-m))) player.y = ny;
+  }
+  if (strafeDir !== 0) {
+    const sx = player.x + Math.cos(player.angle + Math.PI/2)*strafeDir*player.moveSpeed;
+    const sy = player.y + Math.sin(player.angle + Math.PI/2)*strafeDir*player.moveSpeed;
+    const m  = 0.22;
+    if (!isSolid(Math.floor(sx+m),Math.floor(player.y)) &&
+        !isSolid(Math.floor(sx-m),Math.floor(player.y))) player.x = sx;
+    if (!isSolid(Math.floor(player.x),Math.floor(sy+m)) &&
+        !isSolid(Math.floor(player.x),Math.floor(sy-m))) player.y = sy;
+  }
+
+  player.tileX = Math.floor(player.x);
+  player.tileY = Math.floor(player.y);
+  checkProximity();
+}
+
+let nearTile=null;
+function checkProximity() {
+  const prompt=document.getElementById('action-prompt');
+  const tx=player.tileX, ty=player.tileY;
+  nearTile=null;
+  const adj=[[tx,ty],[tx-1,ty],[tx+1,ty],[tx,ty-1],[tx,ty+1]];
+  for(const [ax,ay] of adj) {
+    if(ay<0||ay>=MAP_H||ax<0||ax>=MAP_W)continue;
+    const t=MAP[ay][ax];
+    if(t===2){const cd=chestCooldowns[`${ax},${ay}`];if(!cd||Date.now()>=cd){nearTile={type:'chest',x:ax,y:ay};prompt.textContent='[E] Open Chest 📦';prompt.style.display='block';return;}}
+    if(t===3){nearTile={type:'shop'};prompt.textContent='[E] Skill Shop 🛒';prompt.style.display='block';return;}
+    if(t===5){nearTile={type:'char_shop'};prompt.textContent='[E] Change Class 🧬';prompt.style.display='block';return;}
+    if(t===4){nearTile={type:'pvp'};prompt.textContent='[E] Queue for PvP ⚔️';prompt.style.display='block';return;}
+    if(t===6){nearTile={type:'animal_den'};prompt.textContent='[E] Animal Den 🦎';prompt.style.display='block';return;}
+    if(t===7){nearTile={type:'store'};prompt.textContent='[E] Open Store 💳';prompt.style.display='block';return;}
+  }
+  prompt.style.display='none';
+}
+
+function interact() {
+  if(!nearTile)return;
+  if(nearTile.type==='chest')    openChest(nearTile.x,nearTile.y);
+  if(nearTile.type==='shop')     openShop();
+  if(nearTile.type==='char_shop')openCharPanel();
+  if(nearTile.type==='pvp')      openQueuePanel();
+  if(nearTile.type==='animal_den') openAnimalPanel();
+  if(nearTile.type==='store')      openStore();
+}
+
+function openChest(tx,ty) {
+  const coins=Math.floor(Math.random()*61)+20;
+  state.coins+=coins;
+  chestCooldowns[`${tx},${ty}`]=Date.now()+30000;
+  saveState(); updateHUD();
+  notify(`+${coins} coins! 💰`);
+}
+
+// ══════════════════════════════════════════════════════════════════
+// PANELS
+// ══════════════════════════════════════════════════════════════════
+function closePanel(id) { document.getElementById(id).classList.remove('open'); }
+
+function openShop() {
+  const el=document.getElementById('shop-items'); el.innerHTML='';
+  ALL_SKILLS.forEach(sk=>{
+    const lv=getSkillLevel(sk.id);
+    const maxed=lv>=10;
+    const cost=getUpgradeCost(sk);
+    const afford=state.coins>=cost;
+    const tC={1:'tier-1',2:'tier-2',3:'tier-3'};
+    const desc=sk.descFn ? sk.descFn(Math.max(lv,1)) : sk.desc;
+    let cls='skill-card';
+    if(maxed) cls+=' maxed';
+    else if(lv>0) cls+=' leveled';
+    else if(!afford) cls+=' cant-afford';
+    const costLabel = maxed ? '✅ MAX' : `${cost.toLocaleString()} 💰`;
+    const d=document.createElement('div');
+    d.className=cls;
+    d.innerHTML=`
+      <div class="skill-tier ${tC[sk.tier]}">${sk.icon}</div>
+      <div class="skill-info">
+        <div class="skill-name">${sk.name} <span style="color:#666;font-size:11px">T${sk.tier}</span>${lv>0?` <span style="color:#4caf50;font-size:11px;font-weight:bold">Lv ${lv}</span>`:''}</div>
+        <div class="skill-desc">${desc}</div>
+        ${lv>0?`<div class="skill-level-bar"><div class="skill-level-fill" style="width:${lv*10}%"></div></div><div class="skill-level-label">${lv}/10</div>`:''}
+      </div>
+      <div class="skill-cost">${costLabel}</div>`;
+    if(!maxed&&afford) d.onclick=()=>upgradeSkill(sk.id);
+    el.appendChild(d);
+  });
+  document.getElementById('shop-panel').classList.add('open');
+}
+
+function upgradeSkill(id) {
+  const sk=ALL_SKILLS.find(s=>s.id===id);
+  const lv=getSkillLevel(id);
+  if(!sk||lv>=10) return;
+  const cost=getUpgradeCost(sk);
+  if(state.coins<cost) return;
+  state.coins-=cost;
+  state.skillLevels[id]=(lv+1);
+  saveState(); updateHUD(); openShop();
+  notify(`${sk.name} upgraded to Lv ${lv+1}! 🔺`);
+}
+
+function renderCharCard(key, el, onSelect) {
+  const ch=CHARACTERS[key];
+  const unlocked=isCharUnlocked(key), selected=state.character===key;
+  const d=document.createElement('div');
+  d.className='char-card'+(selected?' selected':'')+((!unlocked)?' locked':'');
+  d.innerHTML=`
+    <div class="char-icon">${ch.icon}</div>
+    <div class="char-info">
+      <div class="char-name">${ch.name}</div>
+      <div class="char-stats">HP: ${ch.maxHp} | DMG: ${ch.damage}×</div>
+      <div class="char-special">${ch.desc}</div>
+      ${!unlocked?`<div class="char-req">🔒 Requires: ${ch.req}</div>`:''}
+    </div>
+    ${selected?'<div style="color:#ffd700;font-size:20px">✓</div>':''}
+  `;
+  if(unlocked&&!selected) d.onclick=()=>onSelect(key);
+  el.appendChild(d);
+}
+
+function openCharPanel() {
+  const el=document.getElementById('char-items'); el.innerHTML='';
+  ['noob','bandit','samurai','bionic','god','death','animal'].forEach(k=>renderCharCard(k,el,selectCharacter));
+  document.getElementById('char-panel').classList.add('open');
+}
+
+function openAnimalPanel() {
+  const el=document.getElementById('animal-items'); el.innerHTML='';
+  // Show progress
+  const km=(state.killsAs.monkey||0), kg=(state.killsAs.gorilla||0);
+  const prog=document.createElement('div');
+  prog.style.cssText='font-size:12px;color:#8bc34a;margin-bottom:12px;';
+  prog.innerHTML=`🐒 Monkey kills: <b>${km}</b> / 10,000 &nbsp;|&nbsp; 🦍 Gorilla kills: <b>${kg}</b> / 10,000`;
+  el.appendChild(prog);
+  ['monkey','gorilla','snake'].forEach(k=>renderCharCard(k,el,selectCharacter));
+  document.getElementById('animal-panel').classList.add('open');
+}
+
+function selectCharacter(key) {
+  state.character=key; saveState(); updateHUD();
+  closePanel('char-panel'); closePanel('animal-panel');
+  const ch=CHARACTERS[key];
+  notify(`Playing as ${ch.icon} ${ch.name}!`);
+}
+
+function toggleInv() {
+  const p=document.getElementById('inv-panel');
+  if(p.classList.contains('open')){closePanel('inv-panel');return;}
+  const el=document.getElementById('inv-items'); el.innerHTML='';
+  const owned=Object.keys(state.skillLevels).filter(id=>state.skillLevels[id]>0);
+  if(!owned.length) { el.innerHTML='<div style="color:#666;font-size:14px;">No skills yet. Visit the Skill Shop!</div>'; }
+  else owned.forEach(id=>{
+    const sk=ALL_SKILLS.find(s=>s.id===id); if(!sk)return;
+    const lv=state.skillLevels[id];
+    const desc=sk.descFn ? sk.descFn(lv) : sk.desc;
+    const d=document.createElement('div'); d.className='inv-skill';
+    d.innerHTML=`<div class="skill-name">${sk.icon} ${sk.name} <span style="color:#4caf50;font-size:12px">Lv ${lv}</span></div><div class="skill-desc">${desc}</div><div class="skill-level-bar"><div class="skill-level-fill" style="width:${lv*10}%"></div></div>`;
+    el.appendChild(d);
+  });
+  p.classList.add('open');
+}
+
+function openStats() {
+  const ch=CHARACTERS[state.character]||CHARACTERS.noob;
+  const el=document.getElementById('stats-content');
+  const killsRows=Object.entries(state.killsAs).filter(([,v])=>v>0)
+    .map(([k,v])=>{const c=CHARACTERS[k];return `<tr><td>${c?c.icon+' '+c.name:k}</td><td style="color:#ffd700">${v}</td></tr>`;}).join('');
+  el.innerHTML=`
+    <div class="stat-row"><span>Character</span><span class="stat-val">${ch.icon} ${ch.name}</span></div>
+    <div class="stat-row"><span>Coins</span><span class="stat-val">${state.coins} 💰</span></div>
+    <div class="stat-row"><span>Total Kills</span><span class="stat-val">${state.kills}</span></div>
+    <div class="stat-row"><span>Total Wins</span><span class="stat-val">${state.wins}</span></div>
+    <div class="stat-row"><span>Skills</span><span class="stat-val">${Object.keys(state.skillLevels).filter(k=>state.skillLevels[k]>0).length} / ${ALL_SKILLS.length} owned</span></div>
+    ${killsRows?`<div style="margin-top:12px;font-size:12px;color:#888;">Kills per character:</div><table class="kills-table"><tr><th>Class</th><th>Kills</th></tr>${killsRows}</table>`:''}
+    <div style="margin-top:10px;font-size:12px;color:#555;">Next unlock: ${getNextUnlock()}</div>
+  `;
+  document.getElementById('stats-panel').classList.add('open');
+}
+
+// ══════════════════════════════════════════════════════════════════
+// UNLOCK LOGIC
+// ══════════════════════════════════════════════════════════════════
+function isCharUnlocked(key) {
+  const reqs = {
+    noob:    ()=>true,
+    bandit:  ()=>state.kills>=30,
+    god:     ()=>state.wins>=10000,
+    death:   ()=>state.kills>=10000000,
+    samurai: ()=>state.kills>=100,
+    bionic:  ()=>state.kills>=500,
+    animal:  ()=>state.kills>=10000,
+    monkey:  ()=>state.kills>=10000 && isCharUnlocked('animal'),
+    gorilla: ()=>(state.killsAs.monkey||0)>=10000,
+    snake:   ()=>(state.killsAs.gorilla||0)>=10000,
+  };
+  return reqs[key]?reqs[key]():false;
+}
+
+function getNextUnlock() {
+  const order=['bandit','samurai','bionic','animal','monkey','gorilla','snake','god','death'];
+  for(const k of order) {
+    if(!isCharUnlocked(k)){const c=CHARACTERS[k];return `${c.icon} ${c.name} (${c.req})`;}
+  }
+  return 'All characters unlocked! 🎉';
+}
+
+function checkUnlocks() {
+  Object.keys(CHARACTERS).forEach(key=>{
+    if(key==='noob')return;
+    if(isCharUnlocked(key)&&!state.notifiedUnlocks.includes(key)){
+      state.notifiedUnlocks.push(key); saveState();
+      const ch=CHARACTERS[key];
+      notify(`🎉 ${ch.icon} ${ch.name} unlocked!`);
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+// WEBSOCKET / PVP
+// ══════════════════════════════════════════════════════════════════
+let ws=null, battleActive=false, battleState={}, roundTimer=null, queueMode=2;
+// Auto-detect WS URL: use same host when deployed, localhost for local play
+const WS_URL = (location.hostname==='localhost'||location.hostname==='127.0.0.1')
+  ? 'ws://localhost:3000'
+  : (location.protocol==='https:'?'wss://':'ws://') + location.host;
+
+function connectWS() {
+  try {
+    ws=new WebSocket(WS_URL);
+    ws.onopen=()=>console.log('Connected to GunBrawl server');
+    ws.onmessage=e=>handleServerMsg(JSON.parse(e.data));
+    ws.onclose=()=>{ws=null;};
+    ws.onerror=()=>{ws=null;};
+  } catch { ws=null; }
+}
+connectWS();
+
+function setQueueMode(m) {
+  queueMode=m;
+  document.querySelectorAll('.mode-btn').forEach((b,i)=>b.classList.toggle('active',[2,3,4,5,6][i]===m));
+  document.getElementById('queue-status').textContent=`Mode: ${[2,3,4,5,6].map(n=>Array(n).fill('1').join('v'))[m-2]} — press Find Match!`;
+}
+
+function openQueuePanel() {
+  document.getElementById('queue-panel').classList.add('open');
+  if(!ws||ws.readyState!==WebSocket.OPEN) connectWS();
+}
+
+function joinQueue() {
+  if(!ws||ws.readyState!==WebSocket.OPEN){
+    document.getElementById('queue-status').textContent='❌ Cannot connect to server. Is server.js running?';
+    return;
+  }
+  const modeLabel=Array(queueMode).fill('1').join('v');
+  document.getElementById('queue-status').textContent=`🔍 Searching for ${modeLabel} match... (${queueMode} players needed)`;
+  document.getElementById('queue-timer').textContent='';
+  ws.send(JSON.stringify({type:'join_queue',id:state.playerId,name:state.playerName,character:state.character,skillLevels:state.skillLevels,mode:queueMode}));
+  let sec=0;
+  clearInterval(roundTimer);
+  roundTimer=setInterval(()=>{sec++;document.getElementById('queue-timer').textContent=sec+'s';},1000);
+}
+
+function leaveQueue() {
+  if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'leave_queue'}));
+  clearInterval(roundTimer);
+  closePanel('queue-panel');
+}
+
+function handleServerMsg(msg) {
+  if(msg.type==='in_queue')  {
+    const pos=msg.position, need=msg.needed||2;
+    document.getElementById('queue-status').textContent=`🔍 Waiting... ${pos}/${need} players`;
+  }
+  if(msg.type==='game_start'){ clearInterval(roundTimer); closePanel('queue-panel'); startBattle(msg); }
+  if(msg.type==='ffa_start') { clearInterval(roundTimer); closePanel('queue-panel'); startFFABattle(msg); }
+  if(msg.type==='round_start')  startRound(msg.round,msg.timeLimit);
+  if(msg.type==='ffa_round_start') startRound(msg.round,msg.timeLimit);
+  if(msg.type==='move_confirmed'){
+    document.getElementById('locked-msg').textContent='✅ Move locked in!';
+    ['shield','reload','shoot'].forEach(m=>{ if(m!==msg.move)document.getElementById('btn-'+m).classList.add('disabled'); });
+  }
+  if(msg.type==='opponent_locked') document.getElementById('opp-locked').textContent='🔒 Someone locked in!';
+  if(msg.type==='round_result')    showRoundResult(msg);
+  if(msg.type==='ffa_round_result') showFFARoundResult(msg);
+  if(msg.type==='game_over')       endGame(msg);
+  if(msg.type==='ffa_game_over')   endFFAGame(msg);
+  if(msg.type==='ffa_player_disconnected') { if(battleState.isFFA) updateFFAHUD(); }
+  if(msg.type==='stat_update') {
+    if(msg.kills){ state.kills+=msg.kills; }
+    if(msg.wins) { state.wins+=msg.wins; }
+    if(msg.kills&&msg.characterPlayed){
+      if(!state.killsAs)state.killsAs={};
+      state.killsAs[msg.characterPlayed]=(state.killsAs[msg.characterPlayed]||0)+msg.kills;
+    }
+    saveState(); updateHUD(); checkUnlocks();
+  }
+  if(msg.type==='opponent_disconnected') addLog('Opponent disconnected.','draw');
+}
+
+function startBattle(msg) {
+  battleActive=true;
+  document.getElementById('battle-hud').style.display='';
+  document.getElementById('ffa-hud').style.display='none';
+  const yourCh=CHARACTERS[msg.yourCharacter]||CHARACTERS.noob;
+  const oppCh =CHARACTERS[msg.opponentCharacter]||CHARACTERS.noob;
+  battleState={
+    you:msg.you,
+    yourChar:msg.yourCharacter, oppChar:msg.opponentCharacter,
+    yourMaxHp:yourCh.maxHp, oppMaxHp:oppCh.maxHp,
+    yourHp:msg.yourHp, oppHp:msg.opponentHp,
+    oppName:msg.opponentName,
+  };
+  document.getElementById('b-your-char').textContent=yourCh.icon+' '+yourCh.name;
+  document.getElementById('b-opp-char').textContent =oppCh.icon +' '+oppCh.name;
+  document.getElementById('b-opp-name').textContent=msg.opponentName;
+  document.getElementById('b-your-maxhp').textContent=yourCh.maxHp;
+  document.getElementById('b-opp-maxhp').textContent =oppCh.maxHp;
+  document.getElementById('battle-log').innerHTML='';
+  document.getElementById('your-badges').innerHTML='';
+  document.getElementById('opp-badges').innerHTML='';
+  updateBattleHP();
+  document.getElementById('battle-screen').classList.add('active');
+}
+
+function startRound(round,timeLimit) {
+  document.getElementById('battle-round').textContent='Round '+round;
+  document.getElementById('locked-msg').textContent='';
+  document.getElementById('opp-locked').textContent='';
+  ['shield','reload','shoot'].forEach(m=>document.getElementById('btn-'+m).classList.remove('disabled','selected'));
+  let t=timeLimit;
+  document.getElementById('battle-timer').textContent=t;
+  clearInterval(roundTimer);
+  roundTimer=setInterval(()=>{t--;document.getElementById('battle-timer').textContent=t;if(t<=0)clearInterval(roundTimer);},1000);
+}
+
+function pickMove(move) {
+  if(document.getElementById('btn-'+move).classList.contains('disabled'))return;
+  if(document.getElementById('locked-msg').textContent)return;
+  if(!ws||ws.readyState!==WebSocket.OPEN)return;
+  ['shield','reload','shoot'].forEach(m=>document.getElementById('btn-'+m).classList.remove('selected'));
+  document.getElementById('btn-'+move).classList.add('selected');
+  ws.send(JSON.stringify({type:'move',move}));
+}
+
+function showRoundResult(msg) {
+  clearInterval(roundTimer);
+  document.getElementById('battle-timer').textContent='';
+
+  const isP1=battleState.you==='p1';
+  const yourResult=isP1?msg.p1Result:msg.p2Result;
+  const yourMove  =isP1?msg.p1Move:msg.p2Move;
+  const oppMove   =isP1?msg.p2Move:msg.p1Move;
+  const yourDmg   =isP1?msg.p1Dmg:msg.p2Dmg;
+  const yourHeal  =isP1?msg.p1Heal:msg.p2Heal;
+  const yourDodge      = isP1?msg.p1Dodge:msg.p2Dodge;
+  const oppDodge       = isP1?msg.p2Dodge:msg.p1Dodge;
+  const yourDeathReady = isP1?msg.p1DeathReady:msg.p2DeathReady;
+  const yourSamCharged = isP1?msg.p1SamuraiCharged:msg.p2SamuraiCharged;
+  const yourSamShot    = isP1?msg.p1SamuraiShot:msg.p2SamuraiShot;
+  const venom          = isP1?msg.p1SetToOne:msg.p2SetToOne;
+  const bionicBlocked  = isP1?msg.p1BionicBlocked:msg.p2BionicBlocked; // did YOUR death get blocked?
+
+  battleState.yourHp=isP1?msg.p1Hp:msg.p2Hp;
+  battleState.oppHp =isP1?msg.p2Hp:msg.p1Hp;
+
+  const me={shield:'🛡️',reload:'🔄',shoot:'🔫'};
+  const rc=yourResult==='win'?'log-win':yourResult==='lose'?'log-lose':'log-draw';
+  const rw=yourResult==='win'?'WIN':yourResult==='lose'?'LOSE':'DRAW';
+  let log=`${me[yourMove]} vs ${me[oppMove]} — <span class="${rc}">${rw}</span>`;
+  if(yourDodge)      log+=' <span class="badge dodge-badge">🌀 DODGED</span>';
+  if(oppDodge)       log+=' <span class="badge dodge-badge">🌀 Opp dodged</span>';
+  if(venom)          log+=' <span style="color:#e040fb">🐍 Venom!</span>';
+  if(yourSamShot)    log+=' <span style="color:#ffd700">⚔️ Samurai Strike!</span>';
+  if(bionicBlocked)  log+=' <span style="color:#4dd0e1">🦾 Bionic Shield blocked Death!</span>';
+  if(yourDmg>0)      log+=` (dealt ${yourDmg} dmg)`;
+  if(yourHeal>0)     log+=` (+${yourHeal} HP)`;
+
+  // Badges
+  const yb=document.getElementById('your-badges'); yb.innerHTML='';
+  const ob=document.getElementById('opp-badges');  ob.innerHTML='';
+  if(yourDeathReady)  yb.innerHTML+='<div class="badge death-badge">💀 DEATH SHOT READY</div>';
+  if(yourSamCharged)  yb.innerHTML+='<div class="badge" style="background:#b8860b;color:#fff">⚔️ POWER SHOT READY</div>';
+
+  addLog(log,'');
+  updateBattleHP();
+}
+
+function updateBattleHP() {
+  const yp=Math.max(0,battleState.yourHp/battleState.yourMaxHp*100);
+  const op=Math.max(0,battleState.oppHp /battleState.oppMaxHp *100);
+  document.getElementById('b-your-hp-bar').style.width=yp+'%';
+  document.getElementById('b-opp-hp-bar').style.width =op+'%';
+  document.getElementById('b-your-hp').textContent=Math.max(0,battleState.yourHp);
+  document.getElementById('b-opp-hp').textContent =Math.max(0,battleState.oppHp);
+  const barColor=p=>p>50?'#2e7d32':p>25?'#f57c00':'#c62828';
+  document.getElementById('b-your-hp-bar').style.background=barColor(yp);
+  document.getElementById('b-opp-hp-bar').style.background =barColor(op);
+}
+
+function addLog(html) {
+  document.getElementById('battle-log').innerHTML=html;
+}
+
+function endGame(msg) {
+  clearInterval(roundTimer); battleActive=false;
+  if(ws)ws._roomId=null;
+  const isP1=battleState.you==='p1';
+  const isWin=(isP1&&msg.winner==='p1')||(!isP1&&msg.winner==='p2');
+  const isDraw=msg.winner==='draw';
+  const t=document.getElementById('gameover-title');
+  const s=document.getElementById('gameover-sub');
+  if(isDraw){ t.textContent='DRAW'; t.style.color='#ffd700'; s.textContent='A tie! Well fought.'; }
+  else if(isWin){ t.textContent='VICTORY!'; t.style.color='#4caf50'; s.textContent=`You defeated ${battleState.oppName}!`; }
+  else { t.textContent='DEFEAT'; t.style.color='#f44336'; s.textContent=`Defeated by ${battleState.oppName}.`; }
+  document.getElementById('gameover').classList.add('active');
+}
+
+function returnToWorld() {
+  document.getElementById('gameover').classList.remove('active');
+  document.getElementById('battle-screen').classList.remove('active');
+  document.getElementById('ffa-hud').style.display='none';
+  document.getElementById('your-badges').innerHTML='';
+  document.getElementById('opp-badges').innerHTML='';
+  battleState={};
+  checkUnlocks();
+}
+
+// ── FFA Battle ─────────────────────────────────────────────────────────────
+function startFFABattle(msg) {
+  battleActive=true;
+  battleState = { isFFA:true, myId:state.playerId, players:msg.players, mode:msg.mode };
+  document.getElementById('battle-hud').style.display='none';  // hide 1v1 HUD
+  document.getElementById('ffa-hud').style.display='block';
+  document.getElementById('battle-log').innerHTML='';
+  document.getElementById('locked-msg').textContent='';
+  document.getElementById('opp-locked').textContent='';
+  updateFFAHUD();
+  document.getElementById('battle-screen').classList.add('active');
+}
+
+function updateFFAHUD() {
+  const container=document.getElementById('ffa-players');
+  container.innerHTML='';
+  (battleState.players||[]).forEach(p=>{
+    const ch=CHARACTERS[p.character]||CHARACTERS.noob;
+    const isMe=p.id===battleState.myId;
+    const ko=!p.alive;
+    const pct=Math.max(0,p.hp/p.maxHp*100);
+    const barColor=pct>50?'#2e7d32':pct>25?'#f57c00':'#c62828';
+    const row=document.createElement('div');
+    row.id='ffa-row-'+p.id;
+    row.className='ffa-player-row'+(isMe?' is-you':'')+(ko?' eliminated':'');
+    row.innerHTML=`
+      <div class="ffa-pname">${ch.icon} ${p.name||p.id}${isMe?' (you)':''}</div>
+      <div class="ffa-hpwrap"><div class="ffa-hpbar" id="ffa-bar-${p.id}" style="width:${pct}%;background:${barColor}"></div></div>
+      <div class="ffa-hptext">${ko?'<span class="ffa-ko">KO</span>':`${Math.max(0,p.hp)} / ${p.maxHp} HP`}</div>`;
+    container.appendChild(row);
+  });
+}
+
+function showFFARoundResult(msg) {
+  clearInterval(roundTimer);
+  document.getElementById('battle-timer').textContent='';
+  // Update player HP from server
+  msg.players.forEach(pd=>{
+    const existing=battleState.players.find(p=>p.id===pd.id);
+    if(existing){existing.hp=pd.hp;existing.alive=pd.alive;}
+  });
+  updateFFAHUD();
+  // Show log for local player
+  const me=msg.players.find(p=>p.id===battleState.myId);
+  if(me){
+    const moveLabels={shield:'🛡️',reload:'🔄',shoot:'🔫'};
+    let log=`Round ${msg.round}: You used ${moveLabels[me.move]||me.move}`;
+    if(me.dmgTaken>0) log+=` | took ${me.dmgTaken} dmg`;
+    if(me.heal>0) log+=` | healed ${me.heal} HP`;
+    if(msg.eliminated&&msg.eliminated.length){
+      const names=msg.eliminated.map(id=>{const p=battleState.players.find(p=>p.id===id);return p?p.name||id:id;});
+      log+=` | 💀 Eliminated: ${names.join(', ')}`;
+    }
+    addLog(log);
+  }
+}
+
+function endFFAGame(msg) {
+  clearInterval(roundTimer); battleActive=false;
+  if(ws) ws._roomId=null;
+  const won = msg.winner===battleState.myId;
+  const t=document.getElementById('gameover-title');
+  const s=document.getElementById('gameover-sub');
+  if(won){t.textContent='VICTORY!';t.style.color='#4caf50';s.textContent=`You won the ${battleState.mode}-player free-for-all!`;}
+  else if(!msg.winner){t.textContent='DRAW';t.style.color='#ffd700';s.textContent='Everyone eliminated at once!';}
+  else{t.textContent='ELIMINATED';t.style.color='#f44336';s.textContent=`${msg.winnerName||'Someone'} won the match.`;}
+  document.getElementById('gameover').classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════════════
+// HUD / UTIL
+// ══════════════════════════════════════════════════════════════════
+function updateHUD() {
+  document.getElementById('coins').textContent=state.coins;
+  const ch=CHARACTERS[state.character];
+  document.getElementById('hud-char').textContent=ch?ch.icon+' '+ch.name:state.character;
+  document.getElementById('hud-kills').textContent=state.kills;
+  document.getElementById('hud-wins').textContent=state.wins;
+}
+
+let notifTimer=null;
+function notify(msg) {
+  const el=document.getElementById('notif'); el.textContent=msg; el.style.display='block';
+  clearTimeout(notifTimer); notifTimer=setTimeout(()=>el.style.display='none',2800);
+}
+
+function saveState() { localStorage.setItem('gunbrawl_state',JSON.stringify(state)); }
+function loadState() {
+  try {
+    const s=JSON.parse(localStorage.getItem('gunbrawl_state'));
+    if(s) {
+      Object.assign(state,s);
+      // Migrate old ownedSkills array → skillLevels object
+      if(Array.isArray(state.ownedSkills)) {
+        state.skillLevels = state.skillLevels || {};
+        state.ownedSkills.forEach(id => { if(!state.skillLevels[id]) state.skillLevels[id]=1; });
+        delete state.ownedSkills;
+      }
+      if(!state.skillLevels) state.skillLevels = {};
+    }
+  } catch{}
+}
+function getSkillLevel(id) { return state.skillLevels[id] || 0; }
+function getUpgradeCost(sk) { return sk.cost * (getSkillLevel(sk.id) + 1); }
+
+// ══════════════════════════════════════════════════════════════════
+// STORE
+// ══════════════════════════════════════════════════════════════════
+const PACKS = {
+  starter: { name:'STARTER PACK', price:'$10',  kills:1500,  wins:500,  coins:100  },
+  value:   { name:'VALUE PACK',   price:'$30',  kills:3750,  wins:2350, coins:500  },
+  pro:     { name:'PRO PACK',     price:'$50',  kills:6950,  wins:4866, coins:1000 },
+  ultimate:{ name:'ULTIMATE PACK',price:'$100', kills:12590, wins:7000, coins:2500 },
+};
+let pendingPack = null;
+
+function openStore() {
+  document.getElementById('store-screen').classList.add('active');
+}
+function closeStore() {
+  document.getElementById('store-screen').classList.remove('active');
+}
+
+function confirmPurchase(packId) {
+  pendingPack = packId;
+  const p = PACKS[packId];
+  document.getElementById('confirm-title').textContent  = p.name;
+  document.getElementById('confirm-price').textContent  = p.price;
+  document.getElementById('confirm-kills').textContent  = '+' + p.kills.toLocaleString();
+  document.getElementById('confirm-wins').textContent   = '+' + p.wins.toLocaleString();
+  document.getElementById('confirm-coins').textContent  = '+' + p.coins.toLocaleString();
+  document.getElementById('store-confirm').classList.add('active');
+}
+function closeConfirm() {
+  document.getElementById('store-confirm').classList.remove('active');
+  pendingPack = null;
+}
+
+function completePurchase() {
+  if (!pendingPack) return;
+  const p = PACKS[pendingPack];
+  state.kills  += p.kills;
+  state.wins   += p.wins;
+  state.coins  += p.coins;
+  saveState(); updateHUD(); checkUnlocks();
+  closeConfirm();
+
+  // Flash
+  const flash = document.getElementById('purchase-flash');
+  flash.innerHTML = `✅ Purchase Complete!<br><span style="font-size:15px;font-weight:400;opacity:0.85">+${p.kills.toLocaleString()} kills &nbsp;·&nbsp; +${p.wins.toLocaleString()} wins &nbsp;·&nbsp; +${p.coins.toLocaleString()} coins</span>`;
+  flash.style.display = 'block';
+  setTimeout(() => { flash.style.display = 'none'; closeStore(); }, 2200);
+  pendingPack = null;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// MEMBERSHIPS
+// ══════════════════════════════════════════════════════════════════
+const MEMBERSHIPS = {
+  basic_monthly:  { name:'BASIC MONTHLY',  price:'$22/mo',    kills:1000,  period:'month' },
+  basic_yearly:   { name:'BASIC YEARLY',   price:'$148/yr',   kills:12000, period:'year'  },
+  pro_monthly:    { name:'PRO MONTHLY',    price:'$50/mo',    kills:6000,  period:'month' },
+  pro_yearly:     { name:'PRO YEARLY',     price:'$575/yr',   kills:72000, period:'year'  },
+  elite_monthly:  { name:'ELITE MONTHLY',  price:'$100/mo',   kills:11500, period:'month' },
+  elite_yearly:   { name:'ELITE YEARLY',   price:'$1,000/yr', kills:138000,period:'year'  },
+};
+let pendingMembership = null;
+
+function confirmMembership(memId) {
+  pendingMembership = memId;
+  const m = MEMBERSHIPS[memId];
+  document.getElementById('confirm-title').textContent = m.name;
+  document.getElementById('confirm-price').textContent = m.price;
+  document.getElementById('confirm-kills').textContent = '+' + m.kills.toLocaleString();
+  document.getElementById('confirm-wins').textContent  = '+0';
+  document.getElementById('confirm-coins').textContent = '+0';
+  document.getElementById('store-confirm').classList.add('active');
+  // Override confirm button to use membership handler
+  document.querySelector('.confirm-ok').onclick = completeMembership;
+}
+
+function completeMembership() {
+  if (!pendingMembership) return;
+  const m = MEMBERSHIPS[pendingMembership];
+  state.kills += m.kills;
+  saveState(); updateHUD(); checkUnlocks();
+  document.getElementById('store-confirm').classList.remove('active');
+  const flash = document.getElementById('purchase-flash');
+  flash.innerHTML = `✅ Membership Activated!<br><span style="font-size:15px;font-weight:400;opacity:0.85">+${m.kills.toLocaleString()} kills added · ${m.price}</span>`;
+  flash.style.display = 'block';
+  setTimeout(() => { flash.style.display = 'none'; closeStore(); }, 2200);
+  pendingMembership = null;
+  // Restore confirm button to pack handler
+  document.querySelector('.confirm-ok').onclick = completePurchase;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// BOTTOM BAR
+// ══════════════════════════════════════════════════════════════════
+const bar=document.createElement('div');
+bar.style.cssText='position:fixed;bottom:0;left:0;right:0;background:rgba(0,0,0,0.85);border-top:1px solid #333;display:flex;gap:8px;padding:8px 14px;z-index:20;flex-wrap:wrap;';
+bar.innerHTML=`
+  <button class="btn btn-blue"   onclick="openShop()">🛒 Shop</button>
+  <button class="btn btn-grey"   onclick="toggleInv()">🎒 Skills [Tab]</button>
+  <button class="btn btn-grey"   onclick="openCharPanel()">🧬 Class</button>
+  <button class="btn btn-purple" onclick="openAnimalPanel()">🦎 Animals</button>
+  <button class="btn btn-grey"   onclick="openStats()">📊 Stats [M]</button>
+  <button class="btn btn-gold"   onclick="openStore()" style="background:linear-gradient(90deg,#7b2fff,#c77dff);color:#fff;">💳 Store</button>
+  <button class="btn btn-red"    onclick="openQueuePanel()" style="margin-left:auto;">⚔️ Queue PvP</button>
+`;
+document.body.appendChild(bar);
+
+// ══════════════════════════════════════════════════════════════════
+// MAIN LOOP
+// ══════════════════════════════════════════════════════════════════
+function loop() {
+  update();
+  if (!battleActive) drawScene();
+  drawMinimap();
+  requestAnimationFrame(loop);
+}
+updateHUD(); loop();
+</script>
+</body>
+</html>

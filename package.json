@@ -1,0 +1,15 @@
+{
+  "name": "gunbrawl-online",
+  "version": "1.0.0",
+  "description": "GunBrawl Online — multiplayer browser combat game",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
